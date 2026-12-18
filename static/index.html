@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VoiceChatMic — พิมพ์ให้ AI พูดเข้าไมค์</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🎙️</div>
+        <div>
+          <h1>VoiceChatMic</h1>
+          <p class="subtitle">พิมพ์แชทให้ AI พูดออกช่องไมค์แทนคุณ</p>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <div class="status-pill" id="statusPill" data-state="disconnected">
+          <span class="dot"></span>
+          <span id="statusText">ยังไม่เชื่อมต่อ</span>
+        </div>
+
+        <button class="btn btn-secondary" id="toggleSettingsBtn" type="button">
+          ⚙️ ตั้งค่าไมค์ / เสียง
+        </button>
+        <button class="btn btn-primary" id="connectBtn" type="button">
+          เชื่อมต่อ AI
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Audio & Voice Settings Drawer -->
+    <section class="settings-drawer" id="settingsDrawer">
+      <div class="settings-grid">
+        <!-- Voice & Mode -->
+        <div class="card">
+          <h2>🎭 เสียงและโหมดการพูด</h2>
+          <div class="field">
+            <label for="modeSelect">โหมดการทำงาน</label>
+            <select id="modeSelect">
+              <option value="speak_exact">พูดตามที่พิมพ์ (Speak Exact)</option>
+              <option value="ai_reply">ให้ AI ช่วยตอบแทน (AI Reply)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="voiceSelect">เสียง AI</label>
+            <select id="voiceSelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="speechSpeed">ความเร็วเสียง AI (<span id="speechSpeedVal">1.00×</span>)</label>
+            <input id="speechSpeed" type="range" min="1" max="1.75" step="0.05" value="1" />
+            <small class="hint-inline">เพิ่มความเร็วแล้วเสียงจะสูงขึ้นเล็กน้อย</small>
+          </div>
+
+          <div class="field">
+            <label for="modelSelect">โมเดลเสียง (สลับได้หากติดลิมิต)</label>
+            <select id="modelSelect"></select>
+          </div>
+
+          <div class="field" id="personaField" hidden>
+            <label for="personaInput">บุคลิก / คำสั่ง AI (โหมดช่วยตอบ)</label>
+            <textarea id="personaInput" rows="3"></textarea>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <label for="apiKeyInput">Google API Key (<span id="apiKeyStatusText">กำลังตรวจสอบ...</span>)</label>
+            <div class="input-group">
+              <input id="apiKeyInput" type="password" placeholder="วาง Gemini API Key เพื่อเปลี่ยน/ตั้งค่าใหม่" autocomplete="new-password" />
+              <button class="btn btn-xs btn-secondary" id="toggleApiKeyBtn" type="button" title="แสดง/ซ่อน">👁️</button>
+              <button class="btn btn-xs btn-primary" id="saveApiKeyBtn" type="button">บันทึก</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio Routing -->
+        <div class="card">
+          <div class="card-head">
+            <h2>🔊 ช่องทางเสียงเข้าไมค์</h2>
+            <button class="btn btn-xs" id="refreshDevicesBtn" type="button">↻ รีเฟรช</button>
+          </div>
+
+          <div class="field">
+            <label for="micDeviceSelect">ส่งเสียง AI ออกที่อุปกรณ์ (เพื่อเข้าไมค์)</label>
+            <select id="micDeviceSelect"></select>
+            <p class="hint-inline" id="routingHint" role="status"></p>
+          </div>
+
+          <div class="field row-between">
+            <label for="micGain">ความดังเสียงเข้าไมค์ (<span id="micGainVal">100%</span>)</label>
+            <input id="micGain" type="range" min="0" max="2" step="0.05" value="1" />
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field row-between">
+            <label class="checkbox-label">
+              <input type="checkbox" id="monitorToggle" />
+              <span>เปิดเสียง AI ซ้ำออกหูฟัง/ลำโพง (ปิดไว้เป็นค่าเริ่มต้น)</span>
+            </label>
+          </div>
+
+          <div id="monitorOptions" hidden>
+            <div class="field">
+              <label for="monitorDeviceSelect">หูฟัง / ลำโพงสำหรับฟังเอง</label>
+              <select id="monitorDeviceSelect"></select>
+            </div>
+            <div class="field row-between">
+              <label for="monitorGain">ความดังฟังเอง (<span id="monitorGainVal">80%</span>)</label>
+              <input id="monitorGain" type="range" min="0" max="2" step="0.05" value="0.8" />
+            </div>
+          </div>
+
+          <div class="actions-row">
+            <button class="btn btn-secondary" id="testAudioBtn" type="button">🔔 ทดสอบเสียงเข้าไมค์</button>
+            <span class="hint-inline" id="testAudioStatus"></span>
+          </div>
+        </div>
+
+        <!-- Discord Setup Guide -->
+        <div class="card guide-card">
+          <h2>🎧 วิธีตั้งค่าให้เสียงเข้าไมค์ Discord</h2>
+          <ol class="guide-list">
+            <li>
+              <strong>ใช้ได้ทันที (Stereo Mix):</strong><br />
+              • ช่อง <em>ส่งเสียง AI ออกที่อุปกรณ์</em> ด้านซ้าย ให้เลือก <code>Speaker/Headphone (Realtek...)</code><br />
+              • ใน Discord ช่อง <em>อุปกรณ์รับข้อมูล</em> ให้เลือก <code>Stereo Mix (Realtek High Definition Audio)</code><br />
+              • ตรวจว่าอุปกรณ์เสียงออกของ Windows ที่เลือกในแอปไม่ได้ปิดเสียงและระดับเสียงมากกว่า 0; Discord ต้องเลือก <code>Stereo Mix</code> เป็นอุปกรณ์รับข้อมูล
+            </li>
+            <li>
+              <strong>แนะนำที่สุด (แยกเสียงขาด 100%):</strong><br />
+              ติดตั้ง <strong>VB-CABLE</strong> (ฟรี) แล้วเลือก <code>CABLE Input</code> ที่นี่ และเลือก <code>CABLE Output</code> ใน Discord วิธีนี้ส่งเสียงเข้า Discord โดยไม่เล่นเสียงบอทออกลำโพงจริง
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="link-player" aria-label="เล่นเสียงจาก YouTube หรือ TikTok">
+      <div class="link-player-controls">
+        <label for="mediaLinkInput">▶️ เล่นเสียงจาก YouTube / TikTok</label>
+        <input id="mediaLinkInput" type="url" placeholder="วางลิงก์ YouTube หรือ TikTok ที่นี่" autocomplete="url" />
+        <button class="btn btn-primary" id="playMediaBtn" type="button">เปิดเล่น</button>
+        <button class="btn btn-secondary" id="stopMediaBtn" type="button" disabled>หยุด</button>
+      </div>
+      <p class="hint-inline">เสียงจากตัวเล่นเป็นเสียงของ Chrome: ใช้ Stereo Mix ใน Discord โดยให้ Chrome ออกอุปกรณ์เดียวกับที่ Stereo Mix รับ หรือกำหนด Chrome ให้ออก CABLE Input แล้วเลือก CABLE Output ใน Discord</p>
+      <div id="mediaPlayer" class="media-player" hidden></div>
+      <span id="mediaPlayerStatus" class="hint-inline" role="status"></span>
+    </section>
+
+    <!-- Chat History -->
+    <main class="chat-area" id="chatArea">
+      <div class="welcome-banner" id="welcomeBanner">
+        <p><strong>พร้อมใช้งาน!</strong> พิมพ์ข้อความด้านล่างแล้วกด <kbd>Enter</kbd> เพื่อส่ง</p>
+        <p class="muted">AI จะแปลงข้อความเป็นเสียงพูดและส่งออกไปยังอุปกรณ์เสียงที่เลือกไว้ทันที</p>
+      </div>
+    </main>
+
+    <!-- Quick Phrases & Chat Input -->
+    <footer class="composer-wrap">
+      <div class="quick-phrases" id="quickPhrases">
+        <button class="chip" type="button" data-text="สวัสดีครับ">👋 สวัสดีครับ</button>
+        <button class="chip" type="button" data-text="ได้ยินเสียงไหมครับ">🎙️ ได้ยินไหม</button>
+        <button class="chip" type="button" data-text="แป๊บนะ เดี๋ยวมา">⏳ แป๊บนะ</button>
+        <button class="chip" type="button" data-text="โอเคเลยครับ">👍 โอเคเลย</button>
+        <button class="chip" type="button" data-text="ฮ่าๆ ตลกมาก">😂 ฮ่าๆ</button>
+        <button class="chip" type="button" data-text="ขอตัวสักครู่นะครับ">🚶 ขอตัวสักครู่</button>
+      </div>
+
+      <form class="composer" id="chatForm">
+        <textarea
+          id="chatInput"
+          rows="1"
+          placeholder="พิมพ์ข้อความที่ต้องการให้ AI พูดแทน... (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"
+          autocomplete="off"
+        ></textarea>
+        <button class="btn btn-danger" id="stopAudioBtn" type="button" hidden>⏹ หยุดพูด</button>
+        <button class="btn btn-primary send-btn" id="sendBtn" type="submit">ส่งเสียง 🔊</button>
+      </form>
+    </footer>
+  </div>
+
+  <script src="/static/app.js?v=7"></script>
+</body>
+</html>
